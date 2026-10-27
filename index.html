@@ -136,6 +136,10 @@ button.big{min-height:56px;font-size:16px;font-weight:700;border-radius:18px;mar
 .hh+.li,.mh+.li,.list>.li:first-child{border-top:0}
 .li .lv{margin-top:2px}.li .lt{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
 .kc{white-space:nowrap}
+.pgh{display:flex;align-items:center;gap:12px;width:100%;background:transparent;color:var(--tx);border:0;padding:2px 0;min-height:52px;text-align:left}.pg .pgh:hover{background:transparent}
+.pgt{flex:1;min-width:0}.pgt b{display:block;font-size:18px;letter-spacing:-.01em;overflow-wrap:anywhere}.pgt small{display:block}
+.chev{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:12px;background:var(--soft);color:var(--mu);font-size:16px;transition:transform .18s var(--ease)}
+.pg.open .chev{transform:rotate(180deg);color:var(--acc)}.pg.open .pgh{border-bottom:1px solid var(--ln);padding-bottom:12px;margin-bottom:12px}
 .grip{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;margin:-6px 2px -6px -10px;border-radius:12px;color:var(--mu);cursor:grab;flex:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .grip:active{cursor:grabbing;color:var(--acc)}.grip:focus-visible{outline:2px solid var(--acc2);outline-offset:0}
 .ex .exh{align-items:center}.dragmode{user-select:none;-webkit-user-select:none}
@@ -258,9 +262,9 @@ function vSeance(){
 }
 function vProg(){
  const F=[['sets','Séries'],['min','Rép min'],['max','Rép max'],['charge','Charge'],['step','Palier'],['rest','Repos (s)']];
- return cycCard()+S.program.map((d,i)=>`<div class="card"><div class="row" style="align-items:flex-end"><label style="flex:1;min-width:0"><small>Nom de la séance</small><input class="tin" data-k="dn" placeholder="Ex. Haut du corps" data-d="${i}" value="${esc(d.name)}"></label><button class="danger ico-b" data-a="delday" data-d="${i}" aria-label="Supprimer la séance">✕</button></div>`+
+ return cycCard()+S.program.map((d,i)=>`<div class="card pg${PO[d.id]?' open':''}"><button class="pgh" data-a="pgtog" data-v="${d.id}" aria-expanded="${PO[d.id]?'true':'false'}"><span class="pgt"><b>${esc(d.name)}</b><small>${d.exos.length} exercice${d.exos.length>1?'s':''}</small></span><span class="chev" aria-hidden="true">▾</span></button>`+(PO[d.id]?`<div class="row" style="align-items:flex-end"><label style="flex:1;min-width:0"><small>Nom de la séance</small><input class="tin" data-k="dn" placeholder="Ex. Haut du corps" data-d="${i}" value="${esc(d.name)}"></label><button class="danger ico-b" data-a="delday" data-d="${i}" aria-label="Supprimer la séance">✕</button></div>`+
   d.exos.map((e,j)=>`<div class="blk dragit" data-id="${e.id}"><div class="row"><span class="grip" tabindex="0" role="button" aria-label="Déplacer ${esc(e.name)} (glisser, ou flèches haut et bas)" data-drag="prog" data-d="${i}">${GRIP}</span><input class="tin2" data-k="ef" data-f="name" data-d="${i}" data-e="${j}" value="${esc(e.name)}" aria-label="Nom de l'exercice"></div><div class="grid">${F.map(f=>`<label><small>${f[1]}</small><input type="number" step="any" inputmode="decimal" data-k="ef" data-f="${f[0]}" data-d="${i}" data-e="${j}" value="${e[f[0]]}"></label>`).join('')}</div><label><small>Groupe musculaire</small><select data-k="ef" data-f="grp" data-d="${i}" data-e="${j}"><option value="">Auto : ${guessG(e.name)}</option>${GRP.map(g=>`<option ${e.grp==g?'selected':''}>${g}</option>`).join('')}</select></label>${S.sheets.length?`<label style="display:block;margin-top:8px"><small>Fiche d'exercice</small><select data-k="ef" data-f="sheet" data-d="${i}" data-e="${j}"><option value="">Auto : ${(S.sheets.find(s=>norm(s.n)==norm(e.name))||{n:'aucune fiche à ce nom'}).n}</option>${S.sheets.map(s=>`<option ${e.sheet==s.n?'selected':''}>${esc(s.n)}</option>`).join('')}</select></label>`:''}<textarea style="margin-top:8px" rows="2" data-k="ef" data-f="tip" data-d="${i}" data-e="${j}" placeholder="Consignes d'exécution">${esc(e.tip)}</textarea><button class="soft sm" style="margin-top:8px" data-a="delexo" data-d="${i}" data-e="${j}">Supprimer l'exercice</button></div>`).join('')+
-  `<button class="soft full" style="margin-top:12px" data-a="addexo" data-d="${i}">+ Exercice</button></div>`).join('')+'<button class="full big" data-a="addday">+ Nouvelle séance</button>'+(S.sheets.length?`<h2 class="sec">Fiches d'exercices</h2><div class="card list">${S.sheets.slice().sort((a,b)=>a.n.localeCompare(b.n,'fr')).map(s=>`<details class="li fe"><summary>${esc(s.n)}</summary><p style="margin:8px 0 0"><small>${esc(s.t).replace(/\n/g,'<br>')}</small></p></details>`).join('')}</div>`:'');
+  `<button class="soft full" style="margin-top:12px" data-a="addexo" data-d="${i}">+ Exercice</button>`:'')+'</div>').join('')+'<button class="full big" data-a="addday">+ Nouvelle séance</button>'+(S.sheets.length?`<h2 class="sec">Fiches d'exercices</h2><div class="card list">${S.sheets.slice().sort((a,b)=>a.n.localeCompare(b.n,'fr')).map(s=>`<details class="li fe"><summary>${esc(s.n)}</summary><p style="margin:8px 0 0"><small>${esc(s.t).replace(/\n/g,'<br>')}</small></p></details>`).join('')}</div>`:'');
 }
 function vHist(){
  if(!S.history.length)return '<div class="card">Aucune séance pour l\'instant. Termine ta première séance pour la retrouver ici.</div>';
@@ -512,7 +516,8 @@ document.addEventListener('click',ev=>{
  else if(a=='inc')D.r[i]++;
  else if(a=='dec')D.r[i]=Math.max(0,D.r[i]-1);
  else if(a=='feel')D.feel=i;
- else if(a=='addday')S.program.push({id:uid(),name:'Nouvelle séance',exos:[]});
+ else if(a=='addday'){const o={id:uid(),name:'Nouvelle séance',exos:[]};S.program.push(o);PO[o.id]=1}
+ else if(a=='pgtog')PO[b.dataset.v]=!PO[b.dataset.v];
  else if(a=='delday'){const o=S.program[d],dr=S.draft&&S.draft.day==o.id?S.draft:null;if(dr)S.draft=null;S.program.splice(d,1);undoable('Séance « '+o.name+' » supprimée',()=>{S.program.splice(d,0,o);if(dr&&!S.draft)S.draft=dr})}
  else if(a=='addexo')S.program[d].exos.push(ex('Nouvel exercice',3,8,12,20,2.5));
  else if(a=='delexo'){const xs=S.program[d].exos,o=xs[j];xs.splice(j,1);undoable('Exercice « '+o.name+' » supprimé',()=>xs.splice(j,0,o))}
@@ -548,7 +553,7 @@ document.addEventListener('change',ev=>{
   if(t.checked){const d=S.program.find(x=>x.id==S.draft.day),e=d.exos.find(x=>x.id==t.dataset.x),all=d.exos.every(x=>{const q=S.draft.x[x.id];return q&&q.ok&&q.ok.filter(Boolean).length>=x.sets});if(all||!(e.rest>0))S.rest=null;else restStart(e.rest)}
   save();render();return}
  else if(k=='pain')D.pain=t.checked;else if(k=='note')S.draft.note=t.value;
- else if(k=='dn'){const v=t.value.trim()||'Séance';t.value=v;S.program[+t.dataset.d].name=v}
+ else if(k=='dn'){const v=t.value.trim()||'Séance';t.value=v;S.program[+t.dataset.d].name=v;save();render();return}
  else if(k=='ec'){const e=S.food[ND][+t.dataset.i];e.q=parseFloat(t.value)||1;save();render();return}
  else if(k=='fm'){FM=t.value;return}
  else if(k=='cd'){CD=t.value;NM='';render();return}
@@ -569,7 +574,7 @@ function moveEx(kind,d,from,to){
  if(kind=='prog'){const a=S.program[d].exos;if(to>=a.length)return false;a.splice(to,0,a.splice(from,1)[0])}
  else{const day=S.program.find(x=>x.id==S.draft.day),o=exOrder(day).map(e=>e.id);if(to>=o.length)return false;o.splice(to,0,o.splice(from,1)[0]);S.draft.order=o}
  save();render();return true}
-let DG=null;
+let DG=null,PO={}; // PO : séances dépliées dans Programme (mémoire de l'écran seulement)
 function dragPos(){const it=DG.it,others=DG.list.filter(x=>x!==it);it.style.transform=`translateY(${DG.y+scrollY-DG.y0}px)`;let to=0;
  others.forEach((x,i)=>{const r=x.getBoundingClientRect();if(DG.y>r.top+r.height/2)to=i+1});DG.to=to;
  DG.list.forEach(x=>x.classList.remove('dropb','dropa'));if(others.length){if(to<others.length)others[to].classList.add('dropb');else others[others.length-1].classList.add('dropa')}}
