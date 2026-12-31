@@ -33,6 +33,25 @@ Usage principal : iPhone (installée sur l'écran d'accueil), plus un PC. Toute 
 - Test en local : `.claude/serve.ps1` sert l'appli sur http://localhost:8123 (nécessaire pour le service worker).
 - **Ne jamais casser les données existantes** : toute évolution du schéma passe par une migration au chargement (valeurs par défaut, conversion), jamais par une réinitialisation.
 
+## Hébergement et déploiement
+- Dépôt GitHub `TibiLolDu67/coach`, **public** (nécessaire pour GitHub Pages gratuit). Appli en ligne : https://tibiloldu67.github.io/coach/ (GitHub Pages, branche `main`, racine).
+- Mettre en ligne = `git push` sur `main`. La publication prend 1 à 3 minutes (onglet Actions du dépôt, pastille verte = fini). Ensuite, sur l'iPhone : ouvrir Coach, attendre 2-3 s, fermer complètement, rouvrir (parfois deux fois).
+- Commits signés avec l'adresse anonyme GitHub `131664596+TibiLolDu67@users.noreply.github.com`, jamais l'adresse Gmail (dépôt public).
+- Dossier local : `C:\Users\radam\Documents\coach-appli` (sorti de OneDrive le 31/12/2026, OneDrive abîme les dépôts git).
+- Fichiers hors git (données perso, dépôt public) : `ajout-excel.json`, `ajout-notion.json`, les `.zip`, `avant-lot-1/`, `avant-refonte/`. Ils n'existent que sur le PC : une session cloud ne les a pas.
+
+## Travail depuis le téléphone (sessions cloud, depuis le 31/12/2026)
+- Victor peut lancer des sessions Claude Code dans le cloud depuis l'app Claude sur son téléphone (mode Cloud, dépôt `coach`). Elles partent de ce qui est sur GitHub et livrent leur travail dans une branche à part.
+- Session cloud : ne pas pousser directement sur `main` (ça publierait l'appli sans test sur iPhone) ; travailler dans la branche, résumer ce qui a changé et ce qui reste à tester.
+- Session sur le PC : avant de toucher au code, récupérer les branches faites dans le cloud (`git fetch`), montrer à Victor ce qui a changé, puis fusionner dans `main` s'il est d'accord. Ne jamais travailler sur le même projet au PC et dans le cloud en même temps.
+- En fin de session importante, mettre ce fichier à jour : c'est la seule mémoire partagée entre le PC et le cloud.
+
+## Supabase (réglages faits à la main dans le tableau de bord)
+- Authentication > URL Configuration : Site URL et Redirect URLs = `https://tibiloldu67.github.io/coach/` (avec `/coach/` à la fin : sans lui, le lien de confirmation tombait sur un 404).
+- Inscriptions : à fermer (« Allow new users to sign up » désactivé, puis Save changes). Au dernier contrôle (16/10/2026), elles étaient **encore ouvertes** : à revérifier.
+- Pour donner un compte à quelqu'un (sa copine, par exemple) : Authentication > Users > Add user, case « Auto Confirm User » cochée, plutôt que rouvrir les inscriptions. Le propriétaire du projet peut voir toutes les données : le dire honnêtement.
+- PC et iPhone sont connectés au même compte, synchro OK depuis le 16/10/2026.
+
 ## Règles métier
 - Progression (double progression) : toutes les séries au max de la fourchette = AUGMENTER (+palier) ; sous le min deux séances de suite = RÉGRESSER (−palier) ; sinon MAINTENIR. Douleur articulaire = RÉGRESSER (à revoir, voir point 13).
 - Corps : BMR Mifflin-St Jeor ; TDEE = BMR × activité + séances × 300 / 7 ; protéines 2 g/kg, lipides 0,9 g/kg, glucides = le reste ; cible jamais sous le BMR.
@@ -84,8 +103,18 @@ Puis : hébergement (Cloudflare Pages ou GitHub Pages) et 1 à 2 semaines d'usag
 14. Afficher « il te reste X kcal et Y g de protéines ».
 
 ### Ensuite
-- Synchronisation iPhone/PC et sauvegarde en ligne avec Supabase (offre gratuite, serveur en Europe).
-- Chatbot intégré : d'abord un bouton « Copier mes données pour Claude » (27), puis un vrai chatbot via l'API avec la clé sur un petit serveur intermédiaire.
+- Synchronisation iPhone/PC et sauvegarde en ligne avec Supabase. (fait le 16/10/2026)
+- Refonte visuelle sombre et orange puis recomposition des écrans. (faite le 16/10/2026)
+- Chatbot intégré : d'abord un bouton « Copier mes données pour Claude » (27), puis un vrai chatbot via l'API avec la clé sur un petit serveur intermédiaire. Victor ne veut pas de Claude dans l'appli pour la saisie (31/12/2026) ; le chatbot reste une idée, non validée.
+- Pas depuis l'app Santé (idée du 16/10/2026, choix en attente). Une appli web ne peut pas lire Santé. Option 1 : tuile « Pas » saisie à la main. Option 2 : automatisation Raccourcis iPhone qui envoie les pas du jour à Supabase chaque soir (table dédiée ; point délicat : l'authentification du raccourci).
+
+### Tests et retours en attente sur iPhone
+- Validé par Victor : séance pendant l'entraînement (13/10), ouverture en mode avion, courbes au doigt, import Excel et recherche d'aliments, synchro, micro du clavier pour la saisie rapide.
+- Pas encore testé : son de fin de repos (pas prioritaire pour lui), « Partager la sauvegarde » puis « Enregistrer dans Fichiers ».
+- Micro de l'appli (`webkitSpeechRecognition`) : souvent bloqué par iOS en mode écran d'accueil. Victor doit dire si « Réessayer le micro de l'appli » marche chez lui ; sinon, proposer de retirer le bouton micro de l'appli.
+- Programme repliable : l'état ouvert/fermé n'est pas mémorisé (choix par défaut) ; proposé à Victor de le mémoriser, pas de réponse.
+- Flèche « remonter en haut » : vérifier sur iPhone qu'elle ne cache aucun bouton.
+- Reprise Excel : 11 journées sans date (fin avril à mi-mai) rangées à la suite du 29/04 au 09/05, dates possiblement décalées ; 14 lignes sans calories ignorées.
 
 ### Idées en réserve
 12. Planning de la semaine avec jours de repos (l'anneau « Plan du jour » doit pouvoir atteindre 100 % un jour sans séance).
