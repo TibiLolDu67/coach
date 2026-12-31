@@ -472,7 +472,7 @@ function vqParse(txt){
 function vqCard(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  let h=`<div class="card"><b>Saisie rapide</b><p style="margin:4px 0 10px"><small>Dis ou tape tout ton repas en une phrase, par exemple « pour le déjeuner 200 g de riz, 100 g de poulet et 50 g de jambon ». Sur iPhone, touche le champ puis le micro du clavier. Rien n'est ajouté avant ta validation.</small></p>`+
- `<div class="row"><input id="vq" type="text" enterkeyhint="go" autocomplete="off" placeholder="Ton repas en une phrase" value="${esc(VQT)}">${SR?`<button class="soft ico-b${VREC?' rec':''}" data-a="vqmic" aria-label="${VREC?'Écoute en cours':'Dicter avec le micro'}">${IC_MIC}</button>`:''}</div>`+
+ `<div class="row"><input id="vq" type="text" enterkeyhint="go" autocomplete="off" placeholder="Ton repas en une phrase" value="${esc(VQT)}">${micOk()?`<button class="soft ico-b${VREC?' rec':''}" data-a="vqmic" aria-label="${VREC?'Terminer la dictée':'Dicter avec le micro'}">${VREC?'<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>':IC_MIC}</button>`:''}</div>`+
  `<button class="full" style="margin-top:10px" data-a="vqgo">Analyser</button>`+(VM?`<p style="margin:8px 0 0"><small>${esc(VM)}</small></p>`:'');
  if(VQ){const n=VQ.items.filter(o=>o.on&&o.i!=null).length+(VQ.w!=null&&VQ.won?1:0);
   h+=`<div class="vqp"><label><small>Repas</small><select data-k="vqm">${MEALS.map(x=>`<option ${VQ.m==x?'selected':''}>${x}</option>`).join('')}</select></label>`+
@@ -484,12 +484,23 @@ function vqCard(){
   (VQ.idle?`<p style="margin:8px 0 0"><small>Pas compris : « ${esc(VQ.idle)} »</small></p>`:'')+
   `<div class="row" style="margin-top:12px"><button style="flex:1" data-a="vqadd" ${n?'':'disabled'}>Ajouter${n?' ('+n+')':''}</button><button class="soft" style="flex:1" data-a="vqx">Annuler</button></div></div>`}
  return h+'</div>'}
+// Micro de l'appli (reconnaissance vocale du navigateur) : un tap démarre, un second tap termine. Le texte s'affiche pendant qu'on parle.
+// Sur iPhone en mode écran d'accueil, il arrive qu'il ne renvoie rien : dans ce cas on le masque (pcm1-nomic) et on oriente vers le micro du clavier.
+let VR=null;
+const micOk=()=>{let off=false;try{off=localStorage.getItem('pcm1-nomic')=='1'}catch(e){}return !off&&!!(window.SpeechRecognition||window.webkitSpeechRecognition)};
 function vqMic(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;
- try{const r=new SR();r.lang='fr-FR';r.interimResults=false;r.maxAlternatives=1;
-  r.onresult=e=>{VQT=e.results[0][0].transcript;vqParse(VQT)};
-  r.onerror=e=>{VM='Micro indisponible ici ('+e.error+') : touche le champ et utilise le micro du clavier.'};
-  r.onend=()=>{VREC=false;render()};r.start();VREC=true;VM='Je t\'écoute… parle puis fais une pause.'}
- catch(e){VREC=false;VM='Micro indisponible ici : touche le champ et utilise le micro du clavier.'}}
+ if(VR){try{VR.stop()}catch(e){}return}
+ let got='',err='';
+ try{const r=new SR();VR=r;r.lang='fr-FR';r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
+  r.onresult=e=>{let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;got=t;VQT=t;const f=$('#vq');if(f)f.value=t};
+  r.onerror=e=>{err=e.error||'erreur'};
+  r.onend=()=>{VR=null;VREC=false;
+   if(got.trim())vqParse(got);
+   else{VM=/not-allowed|service-not-allowed/.test(err)?'L\'iPhone refuse le micro à l\'appli. Utilise le micro du clavier : touche le champ, puis l\'icône micro en bas du clavier.':'Le micro de l\'appli n\'a rien capté sur ton téléphone, je le masque. Utilise le micro du clavier : touche le champ, puis l\'icône micro en bas du clavier.';
+    try{localStorage.setItem('pcm1-nomic','1')}catch(e){}}
+   render()};
+  r.start();VREC=true;VM='Je t\'écoute… parle, puis touche à nouveau le micro pour terminer.'}
+ catch(e){VR=null;VREC=false;VM='Micro de l\'appli indisponible : touche le champ, puis l\'icône micro en bas du clavier.';try{localStorage.setItem('pcm1-nomic','1')}catch(x){}}}
 function vNutri(){const pl=plan(),f=S.food[ND]||[],q=x=>x.q||1,s=k=>f.reduce((a,x)=>a+x[k]*q(x),0),inp=(id,ph)=>`<input id="${id}" type="number" step="any" inputmode="decimal" placeholder="${ph}">`,h=new Date().getHours(),fm=FM||(h<11?'Petit-déjeuner':h<15?'Déjeuner':h<18?'Collation':'Dîner'),op=(v,l,c)=>`<option value="${v}" ${c==v?'selected':''}>${l}</option>`,cd=CD||prevDay(ND),bt='class="soft" style="flex:1;padding:8px 4px;font-size:13px"',src=(S.food[cd]||[]).map((x,i)=>({x,i})).filter(o=>CM=='all'||(o.x.m||'Autre')==CM);
  const meals=MEALS.map(m=>{const es=f.map((x,i)=>({x,i})).filter(o=>(o.x.m||'Autre')==m);return es.length?`<div class="card"><div class="row mh"><b style="flex:1;min-width:0">${m} <small>${Math.round(es.reduce((a,o)=>a+o.x.k*q(o.x),0))} kcal</small></b><button class="soft sm" data-a="mktpl" data-v="${m}">★ Repas type</button></div>`+es.map(({x,i})=>`<div class="li fe"><div class="row"><b style="flex:1;min-width:0">${esc(x.n)}</b><b class="kc">${Math.round(x.k*q(x))} kcal</b></div><small>P ${Math.round(x.p*q(x))}, G ${Math.round(x.g*q(x))}, L ${Math.round(x.l*q(x))}</small><label class="row cq"><small style="flex:1">Coefficient</small><input type="number" step="any" inputmode="decimal" data-k="ec" data-i="${i}" value="${q(x)}"></label><div class="row"><button ${bt} data-a="dupf" data-i="${i}">Dupliquer</button><button ${bt} data-a="starf" data-i="${i}">★ Favori</button><button ${bt} data-a="delf" data-i="${i}">Supprimer</button></div></div>`).join('')+'</div>':''}).join('');
  return `<div class="split"><div><div class="card sum"><div class="row" style="align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:190px"><b>${ND==dk()?"Aujourd'hui":fnd(ND)}</b><div class="big">${Math.round(s('k'))}<small>${pl?' / '+pl.k:''} kcal</small></div></div><label class="dsel"><small>Jour de nutrition</small><input type="date" data-k="nd" value="${ND}"></label></div>${bar('Calories',s('k'),pl&&pl.k)}${bar('Protéines g',s('p'),pl&&pl.P)}${bar('Glucides g',s('g'),pl&&pl.G)}${bar('Lipides g',s('l'),pl&&pl.L)}${pl?restLine(s('k'),s('p'),pl,ND==dk()):'<small>Renseigne ton profil dans Corps pour voir tes cibles.</small>'}</div>`+vqCard()+tplCard()+
@@ -566,7 +577,7 @@ document.addEventListener('click',ev=>{
  const b=ev.target.closest('[data-a]');if(!b)return;flushField(b);
  const a=b.dataset.a,x=b.dataset.x,i=+b.dataset.i,d=+b.dataset.d,j=+b.dataset.e,D=S.draft&&S.draft.x[x];
  if(a=='vqmic'){vqMic();render();return}
- if(a=='vqgo'){const f=$('#vq');VQT=f?f.value:VQT;vqParse(VQT);render();return}
+ if(a=='vqgo'){if(VR){try{VR.stop()}catch(e){}}const f=$('#vq');VQT=f?f.value:VQT;if(!VQT.trim()){VQ=null;VM='Le champ est vide : dicte ou tape ton repas, puis touche Analyser.'}else vqParse(VQT);render();return}
  if(a=='vqx'){VQ=null;VM='';render();return}
  if(a=='vqadd'&&VQ){const day=ND,add=VQ.items.filter(o=>o.on&&o.i!=null).map(o=>{const x=S.lib[o.i];libAdd(x);return{m:VQ.m,n:x.n,k:x.k,p:x.p,g:x.g,l:x.l,q:Math.round(o.q*100)/100}});let wa=null;
   S.food[day]=(S.food[day]||[]).concat(add);
