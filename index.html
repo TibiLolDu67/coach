@@ -136,6 +136,7 @@ button.big{min-height:56px;font-size:16px;font-weight:700;border-radius:18px;mar
 .hh+.li,.mh+.li,.list>.li:first-child{border-top:0}
 .li .lv{margin-top:2px}.li .lt{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
 .kc{white-space:nowrap}
+.vqp{margin-top:14px;border-top:1px solid var(--ln);padding-top:12px}.vqp .li.fe:first-of-type{border-top:0}.ico-b.rec{color:var(--acc);border-color:var(--acc)}
 #totop{position:fixed;right:16px;bottom:calc(156px + env(safe-area-inset-bottom,0px));width:48px;height:48px;min-height:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--pan);color:var(--acc);border:1px solid var(--ln2);box-shadow:0 12px 28px -10px rgba(0,0,0,.6);z-index:4;opacity:0;pointer-events:none;transform:translateY(8px);transition:opacity .18s var(--ease),transform .18s var(--ease)}
 #totop.on{opacity:1;pointer-events:auto;transform:none}#totop:hover{background:var(--soft);border-color:var(--acc)}
 @media (min-width:960px){#totop{bottom:96px;right:28px}}
@@ -413,9 +414,85 @@ function vCorps(){const p=S.profile,c=coach(),n=(f,l)=>`<label><small>${l}</smal
 const bar=(l,v,t)=>`<small>${l} ${Math.round(v)}${t?' / '+t:''}</small><div class="bar"><i style="width:${t?Math.min(100,v/t*100):0}%;background:${t&&v>t*1.05?'var(--red)':'var(--grn)'}"></i></div>`;
 const MEALS=['Petit-déjeuner','Déjeuner','Collation','Dîner','Autre'];let FM='',CD='',CM='all',NM='';
 const prevDay=d=>new Date(new Date(d+'T12:00').getTime()-864e5).toLocaleDateString('sv');
+// ===== Saisie rapide : un repas entier en une phrase (dictée du clavier iPhone, micro du navigateur ou clavier) =====
+// Règles simples, sans IA : chaque aliment commence par sa quantité ; on ignore les hésitations et on accepte les corrections (« non », « pardon »…).
+// Rien n'est ajouté avant validation : l'aperçu montre ce qui a été compris et permet de corriger aliment, coefficient et repas.
+let VQ=null,VQT='',VM='',VREC=false;
+const VNUM={un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,onze:11,douze:12,treize:13,quatorze:14,quinze:15,seize:16,vingt:20,trente:30,quarante:40,cinquante:50,soixante:60},
+ VUNIT={g:'g',gr:'g',gramme:'g',grammes:'g',kg:'kg',kilo:'kg',kilos:'kg',ml:'ml',millilitre:'ml',millilitres:'ml',cl:'cl',centilitre:'cl',centilitres:'cl',l:'l',litre:'l',litres:'l',
+  portion:'n',portions:'n',tranche:'n',tranches:'n',cuillere:'n',cuilleres:'n',part:'n',parts:'n',dose:'n',doses:'n',scoop:'n',scoops:'n',fois:'n',x:'n',piece:'n',pieces:'n',pot:'n',pots:'n',verre:'n',verres:'n',bol:'n',bols:'n'},
+ VSEP=new Set([',','et','puis','plus','ensuite','aussi']),VCOR=new Set(['non','pardon','plutot','enfin']),
+ VFILL=new Set(['euh','heu','hum','hmm','bah','ben','bon','alors','voila','genre','donc']),
+ VSTOP=new Set(['de','du','des',"d'",'la','le','les',"l'",'au','aux','a','en','avec','un','une']),
+ VVERB=/^(j'|j|ai|mange|bu|pris|manger|boire)$/,
+ VMEAL=[['petit[ -]?dej(euner)?|ce matin|matin','Petit-déjeuner'],['dejeuner|ce midi|midi','Déjeuner'],['collation|gouter|snack','Collation'],['diner|ce soir|soir','Dîner']],
+ IC_MIC='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+function lev(a,b){if(Math.abs(a.length-b.length)>1)return 2;const d=[];for(let i=0;i<=a.length;i++){d[i]=[i];for(let j=1;j<=b.length;j++)d[i][j]=i?Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]==b[j-1]?0:1)):j}return d[a.length][b.length]}
+const vw=s=>norm(s).replace(/[^a-z0-9' ]/g,' ').split(/\s+/).map(w=>w.replace(/^[dl]'/,'')).filter(w=>w&&!VSTOP.has(w)&&!/^\d/.test(w)&&!/^(g|gr|ml|cl|kg)$/.test(w)).map(w=>w.length>3?w.replace(/(s|x)$/,''):w);
+function libMatch(txt){const qw=vw(txt);if(!qw.length)return[];const nq=qw.join(' ');
+ return S.lib.map((x,i)=>{const lw=vw(x.n);if(!lw.length)return null;
+  const hit=qw.filter(w=>lw.some(y=>y==w||(w.length>=4&&y.startsWith(w))||(y.length>=4&&w.startsWith(y))||(w.length>=5&&lev(w,y)<=1))).length;if(!hit)return null;
+  const s=hit/qw.length*2-(lw.length-hit)*.15+(lw.join(' ')==nq?3:0)+Math.log10(1+(x.u||0))*.3;return s>=1?{i,s}:null}).filter(Boolean).sort((a,b)=>b.s-a.s).slice(0,6).map(o=>o.i)}
+// Base de l'aliment : « (10g) » ou « (100 mL) » dans le nom, « 1 banane » = à la pièce, sinon pour 100 g
+function vBase(n){const s=norm(n),m=s.match(/\((\d+(?:[.,]\d+)?)\s*(g|ml|cl)\)/);if(m){let v=parseFloat(m[1].replace(',','.'));if(m[2]=='cl')v*=10;return{u:m[2]=='g'?'g':'ml',v}}
+ return /^\d/.test(s)?{u:'piece',v:1}:{u:'g',v:100}}
+function vConv(o){if(o.i==null)return o.rv||1;const b=vBase(S.lib[o.i].n);let v=o.rv==null?1:o.rv,u=o.ru;
+ if(u=='kg'){v*=1000;u='g'}if(u=='cl'){v*=10;u='ml'}if(u=='l'){v*=1000;u='ml'}
+ return Math.round((u=='g'||u=='ml'?(b.u=='piece'?v/100:v/b.v):v)*100)/100}
+const vFmt=o=>o.rv==null?'':n1(o.rv)+({g:' g',kg:' kg',ml:' ml',cl:' cl',l:' l'}[o.ru]||'')+' ';
+function vqParse(txt){
+ let s=' '+norm(txt).replace(/(\d)[.,](\d)/g,'$1_$2').replace(/[’']/g,"' ").replace(/[;.!?:]/g,' , ').replace(/,/g,' , ')+' ',w=null,m='';
+ const wm=s.match(/(?:pesee|je pese|poids)\D{0,12}(\d+(?:_\d+)?)/);if(wm){w=parseFloat(wm[1].replace('_','.'));s=s.replace(wm[0],' , ')}
+ for(const [rx,v] of VMEAL){const mm=s.match(new RegExp(' (?:pour le |pour |au |ce |a |en )?(?:'+rx+') '));if(mm){m=v;s=s.replace(mm[0],' , ');break}}
+ let tk=s.split(/\s+/).filter(t=>t&&!VFILL.has(t));tk=tk.filter((t,i)=>t!==tk[i-1]||t==',');
+ const numAt=i=>{const t=tk[i],mt=t.match(/^(\d+(?:_\d+)?)(g|gr|kg|ml|cl|l)?$/);let v,u='',j;
+  if(mt){v=parseFloat(mt[1].replace('_','.'));u=mt[2]?VUNIT[mt[2]]:'';j=i+1;if(tk[j]=='et'&&tk[j+1]=='demi'){v+=.5;j+=2}}
+  else if(VNUM[t]!=null||/^(cents?|mille|demi)$/.test(t)){let tot=0,c=0;j=i;
+   while(j<tk.length){const x=tk[j];if(VNUM[x]!=null)c+=VNUM[x];else if(/^cents?$/.test(x))c=(c||1)*100;else if(x=='mille'){tot+=(c||1)*1000;c=0}else if(x=='demi')c=(c===1&&/^une?$/.test(tk[j-1]))?.5:(c?c+.5:.5);else if(x=='et'&&tk[j+1]=='demi'){c+=.5;j++}else break;j++}
+   v=tot+c}
+  else return null;
+  if(!u&&VUNIT[tk[j]]){u=VUNIT[tk[j]];j++}return{v,u,len:j-i}};
+ const items=[],idle=[];let cur=null,corr=false;
+ const close=()=>{if(!cur)return;while(cur.w.length&&(VSTOP.has(cur.w[cur.w.length-1])||VSEP.has(cur.w[cur.w.length-1])))cur.w.pop();cur.txt=cur.w.join(' ');
+  const prev=items[items.length-1];
+  if(corr&&prev){corr=false;if(!cur.txt){prev.rv=cur.rv;if(cur.ru)prev.ru=cur.ru;cur=null;return}items.pop()}
+  corr=false;if(cur.txt)items.push(cur);cur=null};
+ for(let i=0;i<tk.length;){const t=tk[i];
+  if(VCOR.has(t)){close();corr=true;i++;continue}
+  const q=numAt(i);
+  if(q){if(cur&&!cur.w.length){cur.rv=q.v;if(q.u)cur.ru=q.u}else{close();cur={rv:q.v,ru:q.u,w:[]}}i+=q.len;continue}
+  if(VSEP.has(t)){if(cur)close();i++;continue}
+  if(cur){if(cur.w.length||!VSTOP.has(t))cur.w.push(t)}else if(!VSTOP.has(t)&&!VVERB.test(t))idle.push(t);
+  i++}
+ close();
+ const h=new Date().getHours();
+ VQ={m:m||FM||(h<11?'Petit-déjeuner':h<15?'Déjeuner':h<18?'Collation':'Dîner'),w,won:w!=null,idle:idle.filter(x=>x.length>2).join(' '),
+  items:items.map(o=>{const cand=libMatch(o.txt),it={txt:o.txt,rv:o.rv,ru:o.ru,cand,i:cand.length?cand[0]:null,on:!!cand.length,mq:false};it.q=vConv(it);return it})};
+ if(!VQ.items.length&&VQ.w==null){VQ=null;VM='Je n\'ai rien reconnu : dis chaque aliment avec sa quantité, par exemple « 200 g de riz ».'}else VM=''}
+function vqCard(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ let h=`<div class="card"><b>Saisie rapide</b><p style="margin:4px 0 10px"><small>Dis ou tape tout ton repas en une phrase, par exemple « pour le déjeuner 200 g de riz, 100 g de poulet et 50 g de jambon ». Sur iPhone, touche le champ puis le micro du clavier. Rien n'est ajouté avant ta validation.</small></p>`+
+ `<div class="row"><input id="vq" type="text" enterkeyhint="go" autocomplete="off" placeholder="Ton repas en une phrase" value="${esc(VQT)}">${SR?`<button class="soft ico-b${VREC?' rec':''}" data-a="vqmic" aria-label="${VREC?'Écoute en cours':'Dicter avec le micro'}">${IC_MIC}</button>`:''}</div>`+
+ `<button class="full" style="margin-top:10px" data-a="vqgo">Analyser</button>`+(VM?`<p style="margin:8px 0 0"><small>${esc(VM)}</small></p>`:'');
+ if(VQ){const n=VQ.items.filter(o=>o.on&&o.i!=null).length+(VQ.w!=null&&VQ.won?1:0);
+  h+=`<div class="vqp"><label><small>Repas</small><select data-k="vqm">${MEALS.map(x=>`<option ${VQ.m==x?'selected':''}>${x}</option>`).join('')}</select></label>`+
+  VQ.items.map((o,j)=>{const x=o.i!=null?S.lib[o.i]:null;
+   return `<div class="li fe"><label class="row" style="gap:10px"><input type="checkbox" data-k="vqon" data-i="${j}" ${o.on&&x?'checked':''} ${x?'':'disabled'} aria-label="Ajouter cet aliment"><small style="flex:1;min-width:0">Compris : « ${esc(vFmt(o)+o.txt)} »</small></label>`+
+   (x?`<div class="row" style="margin-top:8px"><select data-k="vqi" data-i="${j}" style="flex:1;min-width:0" aria-label="Aliment">${o.cand.map(c=>`<option value="${c}" ${c==o.i?'selected':''}>${esc(S.lib[c].n)}</option>`).join('')}</select><input type="number" step="any" inputmode="decimal" data-k="vqq" data-i="${j}" value="${o.q}" style="width:84px;flex:none" aria-label="Coefficient"></div><small>Coefficient ×${String(o.q).replace('.',',')} : ${Math.round(x.k*o.q)} kcal, P ${Math.round(x.p*o.q)} g, G ${Math.round(x.g*o.q)} g, L ${Math.round(x.l*o.q)} g</small>`
+   :'<p style="margin:6px 0 0"><small>Pas trouvé dans ta bibliothèque : ajoute-le une fois avec le formulaire « Ajouter », il sera reconnu ensuite.</small></p>')+'</div>'}).join('')+
+  (VQ.w!=null?`<label class="chk"><input type="checkbox" data-k="vqw" ${VQ.won?'checked':''}>Enregistrer aussi la pesée : ${n1(VQ.w)} kg</label>`:'')+
+  (VQ.idle?`<p style="margin:8px 0 0"><small>Pas compris : « ${esc(VQ.idle)} »</small></p>`:'')+
+  `<div class="row" style="margin-top:12px"><button style="flex:1" data-a="vqadd" ${n?'':'disabled'}>Ajouter${n?' ('+n+')':''}</button><button class="soft" style="flex:1" data-a="vqx">Annuler</button></div></div>`}
+ return h+'</div>'}
+function vqMic(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;
+ try{const r=new SR();r.lang='fr-FR';r.interimResults=false;r.maxAlternatives=1;
+  r.onresult=e=>{VQT=e.results[0][0].transcript;vqParse(VQT)};
+  r.onerror=e=>{VM='Micro indisponible ici ('+e.error+') : touche le champ et utilise le micro du clavier.'};
+  r.onend=()=>{VREC=false;render()};r.start();VREC=true;VM='Je t\'écoute… parle puis fais une pause.'}
+ catch(e){VREC=false;VM='Micro indisponible ici : touche le champ et utilise le micro du clavier.'}}
 function vNutri(){const pl=plan(),f=S.food[ND]||[],q=x=>x.q||1,s=k=>f.reduce((a,x)=>a+x[k]*q(x),0),inp=(id,ph)=>`<input id="${id}" type="number" step="any" inputmode="decimal" placeholder="${ph}">`,h=new Date().getHours(),fm=FM||(h<11?'Petit-déjeuner':h<15?'Déjeuner':h<18?'Collation':'Dîner'),op=(v,l,c)=>`<option value="${v}" ${c==v?'selected':''}>${l}</option>`,cd=CD||prevDay(ND),bt='class="soft" style="flex:1;padding:8px 4px;font-size:13px"',src=(S.food[cd]||[]).map((x,i)=>({x,i})).filter(o=>CM=='all'||(o.x.m||'Autre')==CM);
  const meals=MEALS.map(m=>{const es=f.map((x,i)=>({x,i})).filter(o=>(o.x.m||'Autre')==m);return es.length?`<div class="card"><div class="row mh"><b style="flex:1;min-width:0">${m} <small>${Math.round(es.reduce((a,o)=>a+o.x.k*q(o.x),0))} kcal</small></b><button class="soft sm" data-a="mktpl" data-v="${m}">★ Repas type</button></div>`+es.map(({x,i})=>`<div class="li fe"><div class="row"><b style="flex:1;min-width:0">${esc(x.n)}</b><b class="kc">${Math.round(x.k*q(x))} kcal</b></div><small>P ${Math.round(x.p*q(x))}, G ${Math.round(x.g*q(x))}, L ${Math.round(x.l*q(x))}</small><label class="row cq"><small style="flex:1">Coefficient</small><input type="number" step="any" inputmode="decimal" data-k="ec" data-i="${i}" value="${q(x)}"></label><div class="row"><button ${bt} data-a="dupf" data-i="${i}">Dupliquer</button><button ${bt} data-a="starf" data-i="${i}">★ Favori</button><button ${bt} data-a="delf" data-i="${i}">Supprimer</button></div></div>`).join('')+'</div>':''}).join('');
- return `<div class="split"><div><div class="card sum"><div class="row" style="align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:190px"><b>${ND==dk()?"Aujourd'hui":fnd(ND)}</b><div class="big">${Math.round(s('k'))}<small>${pl?' / '+pl.k:''} kcal</small></div></div><label class="dsel"><small>Jour de nutrition</small><input type="date" data-k="nd" value="${ND}"></label></div>${bar('Calories',s('k'),pl&&pl.k)}${bar('Protéines g',s('p'),pl&&pl.P)}${bar('Glucides g',s('g'),pl&&pl.G)}${bar('Lipides g',s('l'),pl&&pl.L)}${pl?restLine(s('k'),s('p'),pl,ND==dk()):'<small>Renseigne ton profil dans Corps pour voir tes cibles.</small>'}</div>`+tplCard()+
+ return `<div class="split"><div><div class="card sum"><div class="row" style="align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:190px"><b>${ND==dk()?"Aujourd'hui":fnd(ND)}</b><div class="big">${Math.round(s('k'))}<small>${pl?' / '+pl.k:''} kcal</small></div></div><label class="dsel"><small>Jour de nutrition</small><input type="date" data-k="nd" value="${ND}"></label></div>${bar('Calories',s('k'),pl&&pl.k)}${bar('Protéines g',s('p'),pl&&pl.P)}${bar('Glucides g',s('g'),pl&&pl.G)}${bar('Lipides g',s('l'),pl&&pl.L)}${pl?restLine(s('k'),s('p'),pl,ND==dk()):'<small>Renseigne ton profil dans Corps pour voir tes cibles.</small>'}</div>`+vqCard()+tplCard()+
  `<div class="card"><b>Ajouter</b><select id="fm" data-k="fm" style="margin:8px 0">${MEALS.map(m=>op(m,m,fm)).join('')}</select><input id="fn" placeholder="Aliment (tape les premières lettres)" autocomplete="off"><div id="sug"></div><small>Macros pour 100 g (ou 1 portion), puis le coefficient : 2 pour 200 g.</small><div class="g2" style="margin-top:8px">${inp('fk','kcal /100 g')}${inp('fp','Prot. /100 g')}${inp('fg','Gluc. /100 g')}${inp('fl','Lip. /100 g')}</div><label style="display:block;margin-top:8px"><small>Coefficient</small><input id="fq" type="number" step="any" inputmode="decimal" value="1"></label><p><button class="full" data-a="addf">+ Ajouter</button></p>${AM?`<p><small>${esc(AM)}</small></p>`:''}`+
  (S.favs.length?'<small>Favoris : un tap les ajoute au repas et au coefficient choisis</small>'+S.favs.map((x,i)=>`<div class="row" style="margin-top:6px"><button class="full soft" data-a="favadd" data-i="${i}">${esc(x.n)} (${Math.round(x.k)} kcal /100 g)</button><button class="danger" data-a="delfav" data-i="${i}" aria-label="Retirer le favori">✕</button></div>`).join(''):'')+`</div>`+
  '</div><div>'+(meals?'<h2 class="sec">Repas du jour</h2>'+meals:'')+`<div class="card"><b>Copier depuis un autre jour</b><div class="g2" style="margin-top:8px"><input type="date" data-k="cd" value="${cd}"><select data-k="cm">${op('all','Tous les repas',CM)}${MEALS.map(m=>op(m,m,CM)).join('')}</select></div><p><button class="full soft" data-a="copy">Tout copier ici</button></p>`+
@@ -488,6 +565,14 @@ function flushField(except){const a=document.activeElement;if(a&&a!==except&&a.d
 document.addEventListener('click',ev=>{
  const b=ev.target.closest('[data-a]');if(!b)return;flushField(b);
  const a=b.dataset.a,x=b.dataset.x,i=+b.dataset.i,d=+b.dataset.d,j=+b.dataset.e,D=S.draft&&S.draft.x[x];
+ if(a=='vqmic'){vqMic();render();return}
+ if(a=='vqgo'){const f=$('#vq');VQT=f?f.value:VQT;vqParse(VQT);render();return}
+ if(a=='vqx'){VQ=null;VM='';render();return}
+ if(a=='vqadd'&&VQ){const day=ND,add=VQ.items.filter(o=>o.on&&o.i!=null).map(o=>{const x=S.lib[o.i];libAdd(x);return{m:VQ.m,n:x.n,k:x.k,p:x.p,g:x.g,l:x.l,q:Math.round(o.q*100)/100}});let wa=null;
+  S.food[day]=(S.food[day]||[]).concat(add);
+  if(VQ.w!=null&&VQ.won){const ds=dk(),t=new Date(ds+'T08:00').getTime(),old=S.weights.filter(q=>new Date(q.t).toLocaleDateString('sv')==ds);S.weights=S.weights.filter(q=>!old.includes(q));S.weights.push({t,w:VQ.w});S.weights.sort((x,y)=>x.t-y.t);wa={t,old}}
+  const n=add.length;VM=`Ajouté : ${n} aliment${n>1?'s':''} (${VQ.m})${wa?' et la pesée':''}.`;VQ=null;VQT='';
+  undoable('Saisie rapide ajoutée',()=>{if(n)S.food[day].splice(-n,n);if(wa)S.weights=S.weights.filter(q=>q.t!==wa.t).concat(wa.old).sort((x,y)=>x.t-y.t);VM=''});save();render();return}
  if(a=='login'||a=='signup'){const e=$('#sye').value.trim(),p=$('#syp').value;SE=e;if(!e||!p){SM='Indique ton e-mail et un mot de passe.';upd()}else authReq(a,e,p);return}
  if(a=='reset'){const e=$('#sye').value.trim();SE=e;if(!e){SM='Indique d\'abord ton e-mail.';upd()}else recover(e);return}
  if(a=='newpw'){newPw($('#syp').value);return}
@@ -545,6 +630,7 @@ document.addEventListener('click',ev=>{
 });
 document.addEventListener('change',ev=>{
  const t=ev.target,k=t.dataset.k;if(!k)return;flushField(t);
+ if(/^vq(m|i|q|on|w)$/.test(k)){if(VQ){const o=VQ.items[+t.dataset.i];if(k=='vqm')VQ.m=t.value;else if(k=='vqw')VQ.won=t.checked;else if(k=='vqon')o.on=t.checked;else if(k=='vqi'){o.i=+t.value;if(!o.mq)o.q=vConv(o)}else{o.q=parseFloat(String(t.value).replace(',','.'))||o.q;o.mq=true}}render();return}
  if(k=='imf'){const f=t.files[0];if(f){const r=new FileReader();r.onload=()=>{DM=importData(r.result)||'Fichier invalide : choisis une sauvegarde ou un fichier d\'ajout pour Coach.';save();render()};r.readAsText(f)}return}
  const D=S.draft&&S.draft.x[t.dataset.x],n=parseFloat(t.value)||0;
  if(k=='c')D.c=n;else if(k=='r')D.r[+t.dataset.i]=Math.max(0,Math.round(n));
@@ -594,7 +680,7 @@ document.addEventListener('pointerup',dragEnd);document.addEventListener('pointe
 document.addEventListener('keydown',ev=>{const g=ev.target.closest&&ev.target.closest('.grip');if(!g||(ev.key!='ArrowUp'&&ev.key!='ArrowDown'))return;ev.preventDefault();
  const it=g.closest('.dragit'),list=[...it.parentElement.querySelectorAll(':scope>.dragit')],i=list.indexOf(it),id=it.dataset.id;
  if(moveEx(g.dataset.drag,+g.dataset.d,i,i+(ev.key=='ArrowUp'?-1:1))){const n=document.querySelector(`.dragit[data-id="${id}"] .grip`);if(n)n.focus()}});
-document.addEventListener('input',ev=>{const t=ev.target;if(t.id=='fn')$('#sug').innerHTML=sugHtml(t.value);else if(t.id=='lq'){LQ=t.value;$('#lib').innerHTML=libHtml()}});
+document.addEventListener('input',ev=>{const t=ev.target;if(t.id=='vq')VQT=t.value;else if(t.id=='fn')$('#sug').innerHTML=sugHtml(t.value);else if(t.id=='lq'){LQ=t.value;$('#lib').innerHTML=libHtml()}});
 ['pointerdown','pointermove'].forEach(n=>document.addEventListener(n,ev=>{
  const g=ev.target.closest&&ev.target.closest('#nhs');if(!g)return;
  const s=nser(),r=g.getBoundingClientRect(),t=s[0].t+((ev.clientX-r.left)/r.width*320-36)/262*(s[s.length-1].t-s[0].t);let b=0;
@@ -694,6 +780,7 @@ SYREADY=true;syncNow();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNow();else if(SYT)syncNow()});
 addEventListener('online',()=>syncNow());
 // Remonter en haut : flèche qui apparaît après défilement, ou nouveau tap sur l'onglet déjà ouvert
+document.addEventListener('keydown',ev=>{if(ev.key=='Enter'&&ev.target.id=='vq'){ev.preventDefault();const b=$('[data-a=vqgo]');if(b)b.click()}});
 function toTop(){scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
 addEventListener('scroll',()=>{const on=scrollY>500,t=$('#totop');if(t.classList.contains('on')!==on){t.classList.toggle('on',on);t.tabIndex=on?0:-1;t.setAttribute('aria-hidden',on?'false':'true')}},{passive:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dk()!=TD)render()});
